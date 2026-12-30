@@ -1,0 +1,85 @@
+// Reads a story file and turns every sentence into a shot.
+import {readCharacter,MOST} from './custom.js'
+import {findItems,readItems} from './items.js'
+import {splitArt,readArt} from './art.js'
+export const VOICES={leo:6,mum:3,dad:9,brother:4,girl:1,rex:5,mayor:10,guard:9,monster:10,hollow:5,rival:5,spirit:9,narrator:6}
+const BUILT=Object.keys(VOICES).filter(x=>!['narrator','spirit'].includes(x))
+export const CAST=BUILT
+export const PLACES=['street','room','plaza','gate','school','basement','shrine','forest','beach','rooftop','arena','snow','castle','volcano','moon']
+export const TIMES=['day','dusk','night','blood','dream','storm']
+export const ACTIONS=['idle','walk','run','talk','sad','punch','sweep','shock','raise','point','strike','dash','hit','fly','land','jump','float','powerup','kneel','fall','turn','lookup','stand','combo','stagger','block','dodge','kick','launch','clash','beam','teleport','struck','wave','laugh','cry','cheer','clap','dance','spin','think','shrug','bow','salute','sit','sleep','sneak','shiver','throw','ready','backflip','cartwheel','roll','spinkick','uppercut','slam','cast','soar']
+// a person can do these while they speak
+const WHILE=new Set(['wave','laugh','cry','cheer','clap','dance','think','shrug','bow','salute','sit','sneak','shiver','ready','cast','soar'])
+export const FX=['number','redlight','bell','door','monster','flash','rain','dog','duck','broom','crowd','switch','nowall','spirit','aura','kneeling','hollows','eye','blink','tears','giant','hand','slash','impact','speed','versus','drop','calm','slow','crater','ufo','money','hands','shield','portal','lightning','snow','embers','petals','confetti','party']
+export const MUSIC=['dark','funny','happy','none']
+export const COLORS=['red','blue','gold','green','purple','white']
+export const CAMERAS=['push','wide','close','closeside','low','orbit','side','top','bell','wall','sky','behind','spin','rise','crash','pull','tilt','fly','eyes','fist','shoulder']
+export function readStory(text){
+  text=text.replace(/^\uFEFF/,'').replace(/\r/g,'');const [story,json]=splitArt(text),art=readArt(json,{cast:[...Object.keys(VOICES)],places:PLACES})
+  text=story.replace(/^\s*```\w*\s*$/gm,'')
+  const cut=text.search(/^---\s*$/m),meta={}
+  if(cut>=0)for(const l of text.slice(0,cut).split('\n')){const m=l.match(/^(\w+)\s*:\s*(.*)$/);if(m)meta[m[1].toLowerCase()]=m[2].trim()}
+  const lines=(cut>=0?text.slice(cut).replace(/^---\s*/,''):text).split('\n').map(s=>s.trim()).filter(Boolean)
+  const own=/^character\s*:\s*/i,chars=[];for(const l of text.split('\n').map(s=>s.trim()).filter(s=>own.test(s)))chars.push({...readCharacter(l.replace(own,''),[...Object.keys(VOICES),...chars.map(c=>c.name)],CAST),line:l})
+  for(const c of chars)if(c.as&&chars.find(x=>x.as===c.as)!==c)throw Error(`Two characters replace ${c.as}. Only one of them can use as=${c.as}.`)
+  if(chars.length>MOST)throw Error(`A story can have ${MOST} of your own characters.`)
+  for(const [name,def] of Object.entries(art.cast))chars.push({...readCharacter(`${name} voice=${def.voice||'boy'}`,[...Object.keys(VOICES),...chars.map(c=>c.name)],CAST),line:JSON.stringify(def)})
+  chars.art=art
+  if(meta.music&&!MUSIC.includes(meta.music=meta.music.toLowerCase()))throw Error(`Unknown music "${meta.music}". Use ${MUSIC.join(', ')}.`)
+  const said=lines.filter(l=>!own.test(l));delete meta.character
+  if(!said.length)throw Error('The story has no lines after the --- line.')
+  return {meta,lines:said,chars}}
+const has=(s,...w)=>w.some(x=>new RegExp('\\b('+x+')\\b','i').test(s))
+function tags(l){const o={};const m=l.match(/^\[([^\]]*)\]\s*/);if(m)for(const p of m[1].split(/\s+/)){const i=p.indexOf('=');if(i>0)o[p.slice(0,i).toLowerCase()]=p.slice(i+1).toLowerCase()}return [o,m?l.slice(m[0].length):l]}
+function guess(s,st){
+  if(has(s,'street','house','houses','outside','road','rain'))st.place='street'
+  if(has(s,'bell','mayor','whole town','square'))st.place='plaza'
+  if(has(s,'gate','guard','king','army','bridge'))st.place='gate'
+  if(has(s,'school','teacher','class','desk'))st.place='school'
+  if(has(s,'breakfast','dinner','bed','kitchen','my room','sleep','window'))st.place='room'
+  if(has(s,'under our floor','basement','underground','tunnel'))st.place='basement'
+  if(has(s,'forest','woods'))st.place='forest'
+  if(has(s,'beach','ocean'))st.place='beach'
+  if(has(s,'rooftop','skyscraper'))st.place='rooftop'
+  if(has(s,'arena','stadium'))st.place='arena'
+  if(has(s,'castle','throne'))st.place='castle'
+  if(has(s,'volcano','lava'))st.place='volcano'
+  if(has(s,'on the moon','in space'))st.place='moon'
+  if(has(s,'night','midnight','dark','sleep'))st.time='night'
+  if(has(s,'morning','breakfast','noon','school'))st.time='day'}
+const KIN=[['mum','mum|mom|mother'],['dad','dad|father'],['brother','brother'],['girl','girl|sister|maya'],['rex','rex|bully|rival'],['mayor','mayor'],['guard','guard|old man']]
+function people(s,own=[]){const w=own.filter(k=>has(s,k));for(const [k,r] of KIN)if(has(s,r))w.push(k)
+  if(has(s,'I','me','my','we','our')||!w.length)w.unshift('leo');return w.slice(0,3)}
+// who has the thing: the last person named before it ("Rex dropped his sword"), if that person is in the picture
+function owner(s,who,own){let at=-1,w='';for(const [k,r] of [['leo','I|me|my|we|our'],...KIN,...own.map(k=>[k,k])])for(const m of s.matchAll(new RegExp('\\b('+r+')\\b','gi')))if(m.index>at){at=m.index;w=k}return who.includes(w)?w:''}
+function act(s){if(has(s,'ran','run','running','followed','chase'))return 'run';if(has(s,'walk','walked','went','comes?','came'))return 'walk';if(has(s,'punch','hit','threw','throw'))return 'punch';if(has(s,'sweeps?','swept','broom'))return 'sweep';if(has(s,'shaking','sad','cry','crying','alone','nobody'))return 'sad';if(has(s,'exploded','vanish','gone','never','forever','silence'))return 'shock';return 'idle'}
+function effects(s){const f=[];const n=s.match(/\b(\d{1,5})\b/);if(has(s,'number','level','wrist'))f.push('number:'+(n?n[1]:'0'));if(has(s,'rain','raining'))f.push('rain');if(has(s,'bell rang','bell rings','bell'))f.push('bell');if(has(s,'monster'))f.push('monster');if(has(s,'exploded','punch'))f.push('flash');if(has(s,'dog'))f.push('dog');if(has(s,'broom','sweeps?'))f.push('broom');if(has(s,'everybody','everyone','whole street','whole town','crowd'))f.push('crowd');if(has(s,'red'))f.push('redlight');if(has(s,'door'))f.push('door');if(has(s,'switch'))f.push('switch');return f}
+const CAMS=['push','wide','close','low','orbit','side']
+export function direct(lines,chars=[]){
+  const own=chars.map(c=>c.name),CAST=[...BUILT,...own]
+  const art=chars.art||{},places=[...PLACES,...Object.keys(art.places||{}),...Object.keys(art.sets||{})],moves=Object.keys(art.moves||{}),actions=[...ACTIONS,...moves],whileTalking=a=>WHILE.has(a)||moves.includes(a)
+  const st={place:'street',time:'dusk'},out=[];let c=0
+  lines.forEach((raw,li)=>{
+    const [t,l]=tags(raw);guess(l,st)
+    if(t.place){if(!places.includes(t.place))throw Error(`Line ${li+1+chars.length}: unknown place "${t.place}". Use ${places.join(', ')}.`);st.place=t.place}
+    if(t.time){if(!TIMES.includes(t.time))throw Error(`Line ${li+1+chars.length}: unknown time "${t.time}". Use ${TIMES.join(', ')}.`);st.time=t.time}
+    if(t.cam&&!CAMERAS.includes(t.cam))throw Error(`Line ${li+1+chars.length}: unknown camera "${t.cam}". Use ${CAMERAS.join(', ')}.`)
+    const who=t.who?t.who.split(','):people(l,own);for(const w of who)if(!CAST.includes(w))throw Error(`Line ${li+1+chars.length}: unknown character "${w}". Use ${CAST.join(', ')}.`)
+    for(const f of (t.fx||'').split(','))if(f&&f!=='none'&&!FX.includes(f.split(':')[0]))throw Error(`Line ${li+1+chars.length}: unknown effect "${f}". Use ${FX.join(', ')}.`)
+    for(const f of (t.fx||'').split(','))if(/^(spirit|aura|hands|shield)/.test(f)){const [,c,w]=f.match(/^\w+:(\w+)@(\w+)$/)||[];if(!COLORS.includes(c)||!CAST.includes(w))throw Error(`Line ${li+1+chars.length}: write "${f.split(':')[0]}" as ${f.split(':')[0]}:blue@leo. Colours: ${COLORS.join(', ')}.`)}
+    const seen=t.item?{rest:l}:findItems(l);let items=[];if(t.item)try{items=readItems(t.item,CAST)}catch(e){throw Error(`Line ${li+1+chars.length}: ${e.message}`)}
+    const dos=t.do?t.do.split(','):[];for(const a of dos)if(!actions.includes(a))throw Error(`Line ${li+1+chars.length}: unknown action "${a}". Use ${actions.join(', ')}.`)
+    const fxs=t.fx?t.fx.split(',').filter(x=>x!=='none'):null,once=['drop','calm','blink','hand','slash','impact','flash']
+    if(!l.trim()){const h=+t.hold;if(!(h>=.3&&h<=6))throw Error(`Line ${li+1+chars.length}: a line without words needs hold=1.5 (seconds, 0.3 to 6).`);const a=dos.length?dos:['idle'];out.push({text:'',hold:h,quote:false,voice:'narrator',place:st.place,time:st.time,who,act:a[0],acts:a,mood:t.mood||'',fx:fxs||[],items,cam:t.cam||CAMS[c++%CAMS.length]});return}
+    const units=[];for(const part of l.split(/([“"][^”"]+[”"])/)){if(!part.trim())continue;const q=/^[“"]/.test(part.trim())
+      const clean=part.replace(/[“”"]/g,'').trim();if(!/[\p{L}\p{N}]/u.test(clean))continue
+      for(const s of clean.match(/[^.!?…؟।。！？]+[.!?…؟।。！？]*/g)||[clean]){const x=s.trim();if(!/[\p{L}\p{N}]/u.test(x))continue;const p=units.at(-1);if(p&&p.q===q&&(x.length<14||p.x.length<14)&&p.x.length+x.length<46)p.x+=' '+x;else units.push({x,q})}}
+    const spk=t.says||people(l,own).find(w=>w!=='leo')||'leo';if(spk!=='spirit'&&!CAST.includes(spk))throw Error(`Line ${li+1+chars.length}: unknown speaker "${spk}".`)
+    units.forEach((u,i)=>{const far=spk==='spirit',on=u.q&&!far,ac=on?[whileTalking(dos[Math.max(0,who.indexOf(spk))]??'')?dos[Math.max(0,who.indexOf(spk))]:'talk']:dos.length?dos:[act(l)],cam=((i===0||far)&&t.cam)||(on?(c%2?'close':'closeside'):CAMS[c%CAMS.length]);c++;if(!t.item)for(const x of findItems(u.x).items)if(items.length<3&&!items.some(o=>o.k===x.k))items=[...items,{...x,w:u.q?'':owner(u.x.slice(0,x.i),who,own)}]
+      out.push({text:u.x,quote:u.q,voice:u.q?spk:'narrator',place:st.place,time:st.time,who:on?[spk]:who,carry:!on&&i>0&&ac.some(a=>['fall','turn','kneel','land','powerup','float','fly','jump'].includes(a)),
+        act:ac[0],acts:ac,mood:t.mood||(u.q&&['sad','shock'].includes(dos[0])?dos[0]:''),fx:fxs?fxs.filter(f=>i===0||!once.includes(f)):effects(seen.rest),items,cam:!t.cam&&!on&&items.some(x=>['car','chest'].includes(x.k))&&!['push','wide','side'].includes(cam)?'push':cam})})})
+  // "as" lets one of your own people take somebody's part without changing the story
+  const as=Object.fromEntries(chars.filter(c=>c.as).map(c=>[c.as,c.name])),to=w=>Object.hasOwn(as,w)?as[w]:w
+  if(chars.some(c=>c.as))for(const s of out){s.who=[...new Set(s.who.map(to))];s.voice=to(s.voice);s.fx=s.fx.map(f=>f.replace(/@(\w+)$/,(m,w)=>'@'+to(w)));s.items=s.items.map(x=>({...x,w:to(x.w)}))}
+  return out}
+export function words(text){const w=text.split(/\s+/),o=[];let b='';for(const x of w){if(b&&(b.length+x.length>17||/[.,!?…]$/.test(b))){o.push(b);b=x}else b=b?b+' '+x:x}if(b)o.push(b);return o}

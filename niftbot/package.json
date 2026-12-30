@@ -1,0 +1,13 @@
+{
+  "name": "spiritreels",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node test/serve.mjs",
+    "start": "node test/serve.mjs",
+    "bot": "node bot/index.js"
+  }
+}

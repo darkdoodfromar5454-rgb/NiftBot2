@@ -1,0 +1,6 @@
+{
+  "name": "NiftBot Discord Studio",
+  "description": "Live control panel and runtime host for the NiftBot Discord bot (darkdoodfromar5454-rgb/NiftBot) — managing Discord connection, automated short-form video rendering, series, channels, and health checks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

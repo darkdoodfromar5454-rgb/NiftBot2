@@ -1,0 +1,23 @@
+services:
+  niftbot:
+    build:
+      context: .
+      dockerfile: bot/Dockerfile
+    container_name: niftbot
+    restart: unless-stopped
+    env_file:
+      - bot/.env
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - studio-data:/app/bot/data
+      - ./bot/assets:/app/bot/assets
+    shm_size: "1gb"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  studio-data:

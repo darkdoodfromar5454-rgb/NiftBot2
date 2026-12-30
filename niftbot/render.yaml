@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: niftbot-discord
+    env: docker
+    dockerfilePath: ./bot/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    plan: standard
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: OWNER_IDS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: YT_API_KEY
+        sync: false
+      - key: YT_CLIENT_ID
+        sync: false
+      - key: YT_CLIENT_SECRET
+        sync: false
+      - key: YT_REFRESH_TOKEN_1
+        sync: false
